@@ -1,0 +1,17 @@
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.env
+.venv
+.git
+.gitignore
+.pytest_cache
+.coverage
+tests/
+notebooks/
+*.ipynb
+README.md
