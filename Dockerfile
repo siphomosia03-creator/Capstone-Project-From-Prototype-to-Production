@@ -5,9 +5,6 @@ FROM python:3.10 AS builder
 
 WORKDIR /build
 
-# Install build dependencies if needed (e.g., gcc for C extensions)
-# RUN apt-get update && apt-get install -y --no-install-recommends gcc
-
 COPY requirements.txt .
 
 # Install packages into a specific directory to copy later
@@ -20,16 +17,18 @@ FROM python:3.10-slim
 
 WORKDIR /app
 
+# Install curl for the Docker HEALTHCHECK
+RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
+
 # Create a non-root user for security
 RUN groupadd -r appuser && useradd -r -g appuser appuser
 
 # Copy installed python packages from builder stage
 COPY --from=builder /install /usr/local
 
-# Copy necessary application files
+# Copy necessary application files (API files + Phase 1 src code)
 COPY src/ ./src/
-# If you had a pre-trained model, you would copy it here:
-# COPY models/ ./models/
+COPY main.py schemas.py ./
 
 # Change ownership to non-root user
 RUN chown -R appuser:appuser /app
@@ -37,9 +36,12 @@ RUN chown -R appuser:appuser /app
 # Switch to non-root user
 USER appuser
 
-# Healthcheck to ensure the container is running (optional but good practice)
-HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
-  CMD python -c "import sys; sys.exit(0)" || exit 1
+# Expose the FastAPI port
+EXPOSE 8000
 
-# Default command runs the prediction script, which will auto-train if model is missing
-CMD ["python", "src/predict.py"]
+# Healthcheck to ensure the API is running
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD curl -f http://localhost:8000/health || exit 1
+
+# Command to run the FastAPI server (Not the predict.py script anymore)
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
